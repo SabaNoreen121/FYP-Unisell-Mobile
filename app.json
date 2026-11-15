@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "UniSell",
+    "slug": "unisell-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.unisell.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.unisell.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "26f0dd9f-9991-4763-b2df-ba504ae0cd57"
+      }
+    }
+  }
+}
