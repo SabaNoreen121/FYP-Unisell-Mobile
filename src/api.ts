@@ -3,7 +3,54 @@ export type MobileUser = {
   role: string;
   tenant_name?: string;
   name?: string;
+  avatar?: string;
+  email_verified?: boolean;
+  member_since?: string | null;
+  last_login_at?: string | null;
+  pending_email?: string;
   isSuperadmin?: boolean;
+};
+
+export type ActiveSession = {
+  id: string;
+  user_agent: string;
+  ip_address: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at?: string;
+  current: boolean;
+};
+
+export type ProfileUpdate = {
+  token?: string;
+  expires_at?: string;
+  pending_email?: string;
+  password_notice_sent?: boolean;
+  user: MobileUser;
+};
+
+export type SupportContext = {
+  email: string;
+  account_type: string;
+  tenant_id: string;
+  app_version: string;
+  contact: { email: string; phone: string; whatsapp: string; hours: string };
+  expected_response: string;
+};
+
+export type SupportTicket = {
+  id: string;
+  ticket_number: string;
+  account_email?: string;
+  subject: string;
+  category: string;
+  priority: string;
+  description: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  attachment: { name: string; content_type: string; size: number } | null;
+  replies: { message: string; author: string; created_at: string }[];
 };
 
 export type Order = {
@@ -12,13 +59,37 @@ export type Order = {
   external_id?: string;
   email?: string;
   company_name?: string | null;
+  company_id?: string | null;
   status?: string;
+  source?: string;
+  financial_status?: string;
+  fulfillment_status?: string;
   total?: number;
   currency?: string;
   created_at?: string;
 };
 
+export type DashboardProductStat = {
+  product_id: string;
+  title: string;
+  sku: string;
+  order_count: number;
+  price?: number | null;
+  product_type?: string;
+};
+
+export type DashboardStaleProduct = {
+  product_id: string;
+  title: string;
+  sku: string;
+  last_order_at: string | null;
+  days_without_order: number | null;
+  strategy: { id: string; label: string; detail: string };
+};
+
 export type Dashboard = {
+  top_products?: DashboardProductStat[];
+  stale_products?: DashboardStaleProduct[];
   orders_by_day?: { date: string; count: number }[];
   revenue_by_month?: { month: string; label: string; revenue: number }[];
   orders_in_range?: Order[];
@@ -38,6 +109,7 @@ export type Dashboard = {
 
 type LoginResponse = {
   token?: string;
+  expires_at?: string;
   user?: MobileUser;
   error?: string;
 };
@@ -54,12 +126,53 @@ export type Product = {
   title: string;
   sku?: string | null;
   product_type?: string | null;
+  daraz_category_id?: string | null;
+  daraz_attributes?: Record<string, string>;
   price?: number | null;
+  price_old?: number | null;
   quantity?: number;
   status?: string;
+  source?: string;
   description?: string;
+  tags?: string[];
+  page_title?: string;
+  meta_description?: string;
+  handle?: string;
   company_name?: string | null;
-  variants?: { id?: string; sku?: string; title?: string; inventory_quantity?: number }[];
+  images?: string[];
+  vendor?: string | null;
+  integration_scope?: 'all' | 'selected';
+  integration_slugs?: string[];
+  shopify_synced?: boolean;
+  daraz_synced?: boolean;
+  variants?: ProductVariant[];
+};
+
+export type ProductVariant = {
+  id?: string;
+  sku?: string;
+  title?: string;
+  option1?: string;
+  option2?: string;
+  price?: number | null;
+  inventory_quantity?: number;
+};
+
+export type DarazCategory = {
+  id: string;
+  path: string;
+};
+
+export type DarazCategoryAttribute = {
+  name: string;
+  label: string;
+  en_name?: string;
+  id?: string;
+  input_type?: string;
+  attribute_type?: string;
+  is_mandatory?: boolean | number | string;
+  is_sale_prop?: boolean | number;
+  options: { name: string; label: string; value: string }[];
 };
 
 export type InventoryRow = {
@@ -79,7 +192,7 @@ export type TenantRow = {
 };
 
 export type WorkspaceOrder = Order & {
-  address?: { address1?: string; city?: string; postal_code?: string; country_code?: string };
+  address?: { address1?: string; city?: string; postal_code?: string; country_code?: string; phone?: string };
 };
 
 export type Consignment = {
@@ -90,6 +203,9 @@ export type Consignment = {
   carrier_service_name?: string;
   status?: string;
   tracking_url?: string | null;
+  label_url?: string | null;
+  order_status?: string;
+  order_has_address?: boolean;
 };
 
 export type CompanyIntegration = {
@@ -193,12 +309,16 @@ async function request<T>(
   return data as T;
 }
 
-export async function login(email: string, password: string): Promise<{ token: string; user: MobileUser }> {
+export async function login(email: string, password: string): Promise<{ token: string; expires_at: string; user: MobileUser }> {
   const result = await request<LoginResponse>('/api/auth/login', undefined, { email, password });
-  if (!result.token || !result.user || !result.user.email || !result.user.role) {
+  if (!result.token || !result.expires_at || !result.user || !result.user.email || !result.user.role) {
     throw new Error('The sign-in response was incomplete. Please try again.');
   }
-  return { token: result.token, user: result.user };
+  return { token: result.token, expires_at: result.expires_at, user: result.user };
+}
+
+export function logout(token: string): Promise<{ message: string }> {
+  return request<{ message: string }>('/api/auth/sessions/current', token, undefined, 'DELETE');
 }
 
 export function getDashboard(
@@ -214,8 +334,111 @@ export function getDashboard(
 }
 
 export const mobileApi = {
-  getOrders: (token: string) =>
-    request<{ orders: WorkspaceOrder[] }>('/api/tenant/orders?sort=newest&limit=50&offset=0', token),
+  getAiConfig: (token: string) =>
+    request<{ configured: boolean; model: string; models: string[] }>('/api/tenant/ai/config', token),
+  generateProductListing: (token: string, keywords: string, model?: string) =>
+    request<{
+      listing: {
+        title: string;
+        description: string;
+        page_title: string;
+        meta_description: string;
+        handle: string;
+        sku: string;
+        product_type: string;
+        price: number | null;
+        price_old: number | null;
+        vendor: string;
+        tags: string[];
+      };
+      model_used?: string;
+    }>('/api/tenant/products/ai-generate', token, { keywords, model: model || undefined }),
+  getDarazConnectUrl: (token: string, appKey?: string) => {
+    const search = new URLSearchParams({ mobile: 'true' });
+    if (appKey) search.set('app_key', appKey);
+    return request<{ url: string; state: string }>(`/api/daraz/connect?${search.toString()}`, token);
+  },
+  exchangeDarazCode: (token: string, appKey: string, appSecret: string, code: string, state: string) =>
+    request<{ credentials: Record<string, string> }>('/api/daraz/exchange', token, {
+      app_key: appKey,
+      app_secret: appSecret,
+      code,
+      state,
+    }),
+  cleanupOrphanedData: (token: string) =>
+    request<{
+      deleted_orders: number;
+      deleted_products: number;
+      deleted_consignments: number;
+      deleted_company_integrations: number;
+    }>('/api/tenant/cleanup-orphaned-data', token, {}),
+  downloadConsignmentLabel: async (token: string, id: string) => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/api/tenant/consignments/${encodeURIComponent(id)}/label`, {
+        headers: {
+          Accept: 'application/pdf,image/*,application/octet-stream,text/html',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Could not download the shipping label: ${detail}`);
+    }
+    if (!response.ok) {
+      const data: unknown = await response.json().catch(() => null);
+      const message =
+        typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
+          ? data.error
+          : `Label request failed (${response.status})`;
+      throw new ApiError(message, response.status);
+    }
+    return {
+      bytes: new Uint8Array(await response.arrayBuffer()),
+      contentType: response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || 'application/pdf',
+    };
+  },
+  getProfile: (token: string) =>
+    request<{ user: MobileUser }>('/api/auth/profile', token),
+  updateProfile: (token: string, body: {
+    name: string;
+    email: string;
+    avatar: string;
+    current_password?: string;
+    password?: string;
+  }) => request<ProfileUpdate>('/api/auth/profile', token, body, 'PATCH'),
+  getActiveSessions: (token: string) =>
+    request<ActiveSession[]>('/api/auth/sessions', token),
+  revokeSession: (token: string, id: string) =>
+    request<{ revoked: boolean }>(`/api/auth/sessions/${encodeURIComponent(id)}`, token, undefined, 'DELETE'),
+  sendEmailVerification: (token: string) =>
+    request<{ message: string }>('/api/auth/email-verification', token, {}),
+  getSupportContext: (token: string) =>
+    request<SupportContext>('/api/auth/support/config', token),
+  getSupportTickets: (token: string) =>
+    request<SupportTicket[]>('/api/auth/support/tickets', token),
+  createSupportTicket: (token: string, body: {
+    subject: string;
+    category: string;
+    priority: string;
+    description: string;
+    attachment?: { name: string; content_type: string; data: string };
+  }) => request<{ ticket_number: string; status: string }>('/api/auth/support/tickets', token, body),
+  replyToSupportTicket: (token: string, id: string, message: string) =>
+    request<{ message: string }>(`/api/auth/support/tickets/${encodeURIComponent(id)}/replies`, token, { message }),
+  getAdminSupportTickets: (token: string) =>
+    request<SupportTicket[]>('/api/auth/support/admin/tickets', token),
+  replyToAdminSupportTicket: (token: string, id: string, message: string) =>
+    request<{ message: string }>(`/api/auth/support/admin/tickets/${encodeURIComponent(id)}/replies`, token, { message }),
+  updateSupportTicketStatus: (token: string, id: string, status: 'Open' | 'In progress' | 'Resolved') =>
+    request<{ message: string }>(`/api/auth/support/admin/tickets/${encodeURIComponent(id)}`, token, { status }, 'PATCH'),
+  getOrders: (token: string, orderIds?: string[]) =>
+    request<{ orders: WorkspaceOrder[] }>(
+      orderIds?.length
+        ? `/api/tenant/orders?order_ids=${encodeURIComponent(orderIds.join(','))}`
+        : '/api/tenant/orders?sort=newest&limit=50&offset=0',
+      token,
+    ),
   dispatchOrder: (token: string, orderId: string) =>
     request<{ dispatched: number; errors: { order_id: string; error: string }[] }>(
       '/api/tenant/orders/dispatch',
@@ -230,26 +453,72 @@ export const mobileApi = {
     title: string;
     sku?: string;
     price?: number;
+    price_old?: number;
+    quantity?: number;
     company_id?: string;
     product_type?: string;
     status?: string;
     description?: string;
+    tags?: string[];
+    page_title?: string;
+    meta_description?: string;
+    handle?: string;
+    images?: string[];
+    vendor?: string;
+    integration_scope?: 'all' | 'selected';
+    integration_slugs?: string[];
+    daraz_category_id?: string;
+    daraz_attributes?: Record<string, string>;
+    variants?: ProductVariant[];
   }) =>
     request<Product>('/api/tenant/products', token, body),
   updateProduct: (token: string, id: string, body: {
     title: string;
     sku?: string;
     price?: number;
+    price_old?: number;
+    quantity?: number;
     company_id?: string;
     product_type?: string;
     status?: string;
     description?: string;
+    tags?: string[];
+    page_title?: string;
+    meta_description?: string;
+    handle?: string;
+    images?: string[];
+    vendor?: string;
+    integration_scope?: 'all' | 'selected';
+    integration_slugs?: string[];
+    daraz_category_id?: string | null;
+    daraz_attributes?: Record<string, string>;
+    variants?: ProductVariant[];
   }) =>
     request<Product>(`/api/tenant/products/${encodeURIComponent(id)}`, token, body, 'PUT'),
   deleteProduct: (token: string, id: string) =>
     request<{ message: string }>(`/api/tenant/products/${encodeURIComponent(id)}`, token, undefined, 'DELETE'),
   pushProductToShopify: (token: string, id: string) =>
     request<Product>(`/api/tenant/products/${encodeURIComponent(id)}/push-to-shopify`, token, {}),
+  pushProductToDaraz: (token: string, id: string) =>
+    request<Product & { message?: string }>(`/api/tenant/products/${encodeURIComponent(id)}/push-to-daraz`, token, {}),
+  uploadProductImage: (token: string, image: string) =>
+    request<{ url: string }>('/api/tenant/products/images/upload', token, { image }),
+  getDarazCategories: (token: string, companyId: string) =>
+    request<{ categories: DarazCategory[] }>(
+      `/api/tenant/products/daraz/categories?company_id=${encodeURIComponent(companyId)}`,
+      token,
+    ),
+  getDarazCategoryAttributes: (token: string, companyId: string, categoryId: string) =>
+    request<{ attributes: DarazCategoryAttribute[] }>(
+      `/api/tenant/products/daraz/categories/${encodeURIComponent(categoryId)}/attributes?company_id=${encodeURIComponent(companyId)}`,
+      token,
+    ),
+  suggestEnglishProductName: (token: string, title: string) =>
+    request<{ title: string; model_used?: string }>(
+      '/api/tenant/products/suggest-english-title',
+      token,
+      { title },
+    ),
   getInventory: (token: string) =>
     request<{ inventory: InventoryRow[] }>('/api/tenant/inventory', token),
   updateInventory: (token: string, productId: string, quantity: number) =>

@@ -3,9 +3,10 @@
     "name": "UniSell",
     "slug": "unisell-mobile",
     "version": "1.0.0",
+    "scheme": "unisell",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "plugins": [
       [
         "expo-router",
@@ -13,7 +14,16 @@
           "root": "src/app"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "UniSell uses your photos to add product images to your store listings.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-web-browser"
     ],
     "ios": {
       "bundleIdentifier": "com.unisell.mobile",
@@ -22,9 +32,8 @@
     "android": {
       "package": "com.unisell.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#465FFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
