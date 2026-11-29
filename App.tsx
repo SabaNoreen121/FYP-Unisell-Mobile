@@ -1055,7 +1055,10 @@ export default function App() {
         <StatusBar style="dark" />
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.signInContent} keyboardShouldPersistTaps="handled">
-            <Image source={require('./assets/unisell-logo.png')} style={styles.signInLogo} resizeMode="contain" accessibilityLabel="UniSell logo" />
+            <View style={styles.signInBrand}>
+              <Image source={require('./assets/icon.png')} style={styles.signInLogo} resizeMode="contain" accessibilityLabel="UniSell logo" />
+              <Text style={styles.brandWordmark}>UniSell</Text>
+            </View>
             <Text style={styles.heading}>Welcome back</Text>
             <Text style={styles.subheading}>Sign in to manage your business.</Text>
             <Text style={styles.label}>Email</Text>
@@ -1116,12 +1119,15 @@ export default function App() {
           <MaterialCommunityIcons name="menu" color={accentColor} size={22} />
         </Pressable>
         <View style={styles.headerText}>
-          <Image
-            source={darkMode ? require('./assets/unisell-logo-dark.png') : require('./assets/unisell-logo.png')}
-            style={styles.headerLogo}
-            resizeMode="contain"
-            accessibilityLabel="UniSell logo"
-          />
+          <View style={styles.headerBrand}>
+            <Image
+              source={require('./assets/icon.png')}
+              style={styles.headerLogo}
+              resizeMode="contain"
+              accessibilityLabel="UniSell logo"
+            />
+            <Text style={[styles.brandWordmark, darkMode && styles.darkText]}>UniSell</Text>
+          </View>
           <Text style={[styles.welcome, darkMode && styles.darkMutedText]} numberOfLines={1}>{user.tenant_name || user.email}</Text>
         </View>
         <View style={styles.headerEndSpacer} />
@@ -1131,12 +1137,15 @@ export default function App() {
           <View style={styles.drawer}>
             <View style={styles.drawerHeader}>
               <View>
-                <Image
-                  source={darkMode ? require('./assets/unisell-logo-dark.png') : require('./assets/unisell-logo.png')}
-                  style={styles.drawerLogo}
-                  resizeMode="contain"
-                  accessibilityLabel="UniSell logo"
-                />
+                <View style={styles.drawerBrand}>
+                  <Image
+                    source={require('./assets/icon.png')}
+                    style={styles.drawerLogo}
+                    resizeMode="contain"
+                    accessibilityLabel="UniSell logo"
+                  />
+                  <Text style={styles.brandWordmark}>UniSell</Text>
+                </View>
                 <Text style={styles.drawerCaption}>{user.tenant_name || user.email}</Text>
               </View>
               <Pressable accessibilityRole="button" onPress={() => setDrawerOpen(false)} style={styles.drawerClose}>
@@ -3685,9 +3694,13 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f9fafb' },
   loadingText: { marginTop: 12, color: '#667085', fontSize: 15, fontFamily: 'Outfit_500Medium' },
   signInContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 36 },
-  signInLogo: { width: 140, height: 32, marginBottom: 10 },
-  headerLogo: { width: 140, height: 32 },
-  drawerLogo: { width: 140, height: 32 },
+  signInBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 10 },
+  headerBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  drawerBrand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  signInLogo: { width: 48, height: 48 },
+  headerLogo: { width: 30, height: 30 },
+  drawerLogo: { width: 30, height: 30 },
+  brandWordmark: { color: '#101828', fontSize: 21, fontFamily: 'Outfit_700Bold' },
   heading: { color: '#101828', fontSize: 30, fontFamily: 'Outfit_800ExtraBold', marginTop: 34 },
   subheading: { color: '#667085', fontSize: 15, fontFamily: 'Outfit_400Regular', marginTop: 8, marginBottom: 30 },
   label: { color: '#344054', fontSize: 14, fontFamily: 'Outfit_600SemiBold', marginBottom: 8, marginTop: 16 },
